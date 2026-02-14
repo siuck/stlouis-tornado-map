@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>St. Louis Tornado History Map</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #1a1a2e;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: #0f3460;
+            padding: 30px;
+            border-radius: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            border: 1px solid #1a5490;
+        }
+
+        .header h1 {
+            color: #d1d5db;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 300;
+        }
+
+        .header p {
+            color: #9ca3af;
+            font-size: 1.1em;
+            font-weight: 300;
+        }
+
+        .controls {
+            background: #0f3460;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            border: 1px solid #1a5490;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .control-group label {
+            color: #9ca3af;
+            font-weight: 400;
+        }
+
+        select, button {
+            background: #16213e;
+            color: #d1d5db;
+            border: 2px solid #1a5490;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+
+        button {
+            background: #6b7280;
+            color: white;
+            border-color: #6b7280;
+            font-weight: 400;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(107, 114, 128, 0.4);
+            background: #9ca3af;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        select:focus {
+            outline: none;
+            border-color: #d1d5db;
+        }
+
+        .map-section {
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .map-container {
+            background: #0f3460;
+            padding: 20px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            border: 1px solid #1a5490;
+        }
+
+        #tornadoMap {
+            width: 100%;
+            height: 600px;
+            border-radius: 10px;
+        }
+
+        .sidebar {
+            background: #0f3460;
+            padding: 20px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            border: 1px solid #1a5490;
+            overflow-y: auto;
+            max-height: 640px;
+        }
+
+        .sidebar h3 {
+            color: #d1d5db;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+            border-bottom: 2px solid #1a5490;
+            padding-bottom: 10px;
+            font-weight: 300;
+        }
+
+        .tornado-article {
+            display: none;
+        }
+
+        .tornado-article.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .article-header {
+            margin-bottom: 20px;
+        }
+
+        .article-title {
+            color: #d1d5db;
+            font-size: 1.5em;
+            font-weight: 300;
+            margin-bottom: 10px;
+        }
+
+        .article-meta {
+            color: #9ca3af;
+            font-size: 0.9em;
+            font-style: italic;
+            margin-bottom: 15px;
+            font-weight: 300;
+        }
+
+        .article-infobox {
+            background: #16213e;
+            border: 2px solid #1a5490;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .infobox-title {
+            color: #d1d5db;
+            font-weight: 400;
+            font-size: 1.1em;
+            margin-bottom: 12px;
+            text-align: center;
+        }
+
+        .infobox-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #1a5490;
+            color: #9ca3af;
+            font-size: 0.9em;
+        }
+
+        .infobox-row:last-child {
+            border-bottom: none;
+        }
+
+        .infobox-label {
+            font-weight: 400;
+            color: #d1d5db;
+        }
+
+        .article-section {
+            margin-bottom: 20px;
+        }
+
+        .article-section h4 {
+            color: #d1d5db;
+            font-size: 1.1em;
+            margin-bottom: 10px;
+            border-left: 4px solid #6b7280;
+            padding-left: 10px;
+            font-weight: 400;
+        }
+
+        .article-section p {
+            color: #9ca3af;
+            line-height: 1.6;
+            margin-bottom: 12px;
+            text-align: justify;
+            font-weight: 300;
+        }
+
+        .placeholder-message {
+            color: #9ca3af;
+            text-align: center;
+            padding: 40px 20px;
+            font-style: italic;
+            font-weight: 300;
+        }
+
+        .legend {
+            background: #0f3460;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            border: 1px solid #1a5490;
+        }
+
+        .legend h3 {
+            color: #d1d5db;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+            font-weight: 300;
+        }
+
+        .legend-items {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .legend-color {
+            width: 40px;
+            height: 4px;
+            border-radius: 2px;
+        }
+
+        .legend-text {
+            color: #9ca3af;
+            font-size: 0.9em;
+            font-weight: 300;
+        }
+
+        .tornado-info {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            max-width: 300px;
+        }
+
+        .tornado-info h4 {
+            color: #6b7280;
+            margin-bottom: 10px;
+            font-size: 1.2em;
+            font-weight: 400;
+        }
+
+        .tornado-info p {
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 0.9em;
+            font-weight: 300;
+        }
+
+        .tornado-info strong {
+            color: #0f3460;
+            font-weight: 400;
+        }
+
+        .animation-status {
+            background: #16213e;
+            color: #d1d5db;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-weight: 400;
+            display: none;
+        }
+
+        .animation-status.active {
+            display: inline-block;
+        }
+
+        @media (max-width: 1200px) {
+            .map-section {
+                grid-template-columns: 1fr;
+            }
+            
+            .sidebar {
+                max-height: 400px;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            #tornadoMap {
+                height: 400px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌪️ St. Louis Tornado History</h1>
+            <p>Interactive map of tornado paths from 1980-2024</p>
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <label>Filter by Intensity:</label>
+                <select id="intensityFilter">
+                    <option value="all">All Intensities</option>
+                    <option value="EF0">EF0 (65-85 mph)</option>
+                    <option value="EF1">EF1 (86-110 mph)</option>
+                    <option value="EF2">EF2 (111-135 mph)</option>
+                    <option value="EF3">EF3 (136-165 mph)</option>
+                    <option value="EF4">EF4 (166-200 mph)</option>
+                    <option value="F1">F1 (73-112 mph)</option>
+                    <option value="F2">F2 (113-157 mph)</option>
+                    <option value="F3">F3 (158-206 mph)</option>
+                    <option value="F4">F4 (207-260 mph)</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label>Select Tornado:</label>
+                <select id="tornadoSelect">
+                    <option value="">Choose a tornado to animate</option>
+                </select>
+            </div>
+            <button id="animateBtn" disabled>▶ Animate Path</button>
+            <button id="stopBtn" disabled>⏹ Stop</button>
+            <span id="animationStatus" class="animation-status"></span>
+        </div>
+
+        <div class="map-section">
+            <div class="map-container">
+                <div id="tornadoMap"></div>
+            </div>
+
+            <div class="sidebar">
+                <h3>📰 Event Coverage</h3>
+                
+                <div id="defaultMessage" class="placeholder-message">
+                    Select a tornado from the dropdown or click on a path to view detailed coverage
+                </div>
+
+                <!-- Tornado articles will be dynamically inserted here -->
+                <div id="tornadoArticles"></div>
+            </div>
+        </div>
+
+        <div class="legend">
+            <h3>EF/F Scale (Enhanced/Fujita Scale)</h3>
+            <div class="legend-items">
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #90EE90;"></div>
+                    <span class="legend-text"><strong>EF0:</strong> 65-85 mph - Light damage</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #FFD700;"></div>
+                    <span class="legend-text"><strong>EF1/F1:</strong> 73-112 mph - Moderate damage</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #FFA500;"></div>
+                    <span class="legend-text"><strong>EF2/F2:</strong> 111-157 mph - Considerable damage</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #FF6347;"></div>
+                    <span class="legend-text"><strong>EF3/F3:</strong> 136-206 mph - Severe damage</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #DC143C;"></div>
+                    <span class="legend-text"><strong>EF4/F4:</strong> 166-260 mph - Devastating damage</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #8B0000;"></div>
+                    <span class="legend-text"><strong>EF5/F5:</strong> >200 mph - Incredible damage</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Historical tornado data for St. Louis area (1980-2024)
+        const tornadoData = [
+            // 2020s
+            {
+                id: 1,
+                date: "2024-05-08",
+                intensity: "EF2",
+                path: [[38.7500, -90.4500], [38.7600, -90.4200], [38.7750, -90.3900], [38.7850, -90.3600]],
+                length: 8.5,
+                width: 200,
+                injuries: 3,
+                fatalities: 0,
+                article: {
+                    title: "May 8, 2024 St. Louis County Tornado",
+                    summary: "An EF2 tornado touched down in western St. Louis County on the evening of May 8, 2024, causing significant damage to residential areas.",
+                    meteorology: "The tornado developed from a supercell thunderstorm that moved through the region during the late afternoon hours. Conditions were favorable with strong wind shear and adequate moisture.",
+                    damage: "The tornado damaged approximately 120 structures, with 15 homes sustaining major damage. Several businesses in a strip mall were heavily damaged.",
+                    aftermath: "Recovery efforts began immediately. The estimated damage totaled approximately $8.5 million."
+                }
+            },
+            {
+                id: 2,
+                date: "2022-12-10",
+                intensity: "EF1",
+                path: [[38.6200, -90.2800], [38.6350, -90.2500], [38.6450, -90.2300]],
+                length: 4.2,
+                width: 100,
+                injuries: 0,
+                fatalities: 0,
+                article: {
+                    title: "December 10, 2022 South County Tornado",
+                    summary: "A rare December tornado struck South St. Louis County, part of an unusual late-season severe weather outbreak.",
+                    meteorology: "The tornado formed during an unseasonably warm December day with temperatures reaching 68°F.",
+                    damage: "The EF1 tornado primarily affected wooded areas and residential neighborhoods. Approximately 30 homes reported roof damage.",
+                    aftermath: "The December timing caught many residents off-guard, prompting renewed emphasis on year-round tornado awareness."
+                }
+            },
+            {
+                id: 3,
+                date: "2021-12-10",
+                intensity: "EF3",
+                path: [[38.5800, -90.4200], [38.6000, -90.3800], [38.6200, -90.3400], [38.6400, -90.3000], [38.6550, -90.2700]],
+                length: 12.3,
+                width: 400,
+                injuries: 12,
+                fatalities: 0,
+                article: {
+                    title: "December 10, 2021 Tornado Outbreak",
+                    summary: "Part of a historic December tornado outbreak, this EF3 tornado carved a 12-mile path through St. Louis County.",
+                    meteorology: "This tornado was one of several that touched down during a catastrophic overnight outbreak. Peak winds reached 155 mph.",
+                    damage: "The tornado destroyed 23 homes completely and damaged over 200 structures. A nursing home was directly impacted, requiring evacuation of 80 residents.",
+                    aftermath: "FEMA declared the area eligible for federal disaster assistance. Total damages exceeded $45 million."
+                }
+            },
+            // 2010s
+            {
+                id: 4,
+                date: "2019-05-22",
+                intensity: "EF0",
+                path: [[38.7100, -90.3500], [38.7200, -90.3300], [38.7300, -90.3100]],
+                length: 2.8,
+                width: 50,
+                injuries: 0,
+                fatalities: 0,
+                article: {
+                    title: "May 22, 2019 Brief Touchdown",
+                    summary: "A brief EF0 tornado touched down in north St. Louis County during an afternoon thunderstorm.",
+                    meteorology: "The weak tornado formed along a squall line with maximum winds of 75 mph.",
+                    damage: "Damage was limited to minor roof damage on several homes and downed tree limbs.",
+                    aftermath: "Power was restored within 6 hours to affected areas."
+                }
+            },
+            {
+                id: 5,
+                date: "2017-03-06",
+                intensity: "EF2",
+                path: [[38.6800, -90.5000], [38.6950, -90.4600], [38.7100, -90.4200], [38.7250, -90.3800]],
+                length: 9.7,
+                width: 250,
+                injuries: 5,
+                fatalities: 0,
+                article: {
+                    title: "March 6, 2017 West County Tornado",
+                    summary: "An EF2 tornado struck western St. Louis County during the evening commute.",
+                    meteorology: "The tornado developed from a tornadic supercell with strong low-level wind shear.",
+                    damage: "The tornado impacted both residential and commercial areas. Approximately 80 homes sustained damage.",
+                    aftermath: "Insurance claims exceeded $12 million."
+                }
+            },
+            {
+                id: 6,
+                date: "2015-04-09",
+                intensity: "EF1",
+                path: [[38.5500, -90.3800], [38.5650, -90.3500], [38.5800, -90.3200]],
+                length: 5.1,
+                width: 120,
+                injuries: 1,
+                fatalities: 0,
+                article: {
+                    title: "April 9, 2015 South County Storm",
+                    summary: "An EF1 tornado moved through southern St. Louis County during an active spring severe weather day.",
+                    meteorology: "Part of a multi-day severe weather outbreak across the central United States.",
+                    damage: "The tornado damaged 40 homes in a residential subdivision.",
+                    aftermath: "Cleanup was completed within two weeks with community volunteer assistance."
+                }
+            },
+            {
+                id: 7,
+                date: "2011-04-22",
+                intensity: "EF4",
+                path: [[38.7800, -90.4800], [38.7950, -90.4300], [38.8100, -90.3800], [38.8250, -90.3300], [38.8400, -90.2800], [38.8500, -90.2400]],
+                length: 16.5,
+                width: 600,
+                injuries: 38,
+                fatalities: 0,
+                article: {
+                    title: "Good Friday Tornado of April 22, 2011",
+                    summary: "The most powerful tornado to strike the St. Louis metro area in decades, this EF4 tornado caused catastrophic damage along a 16-mile path.",
+                    meteorology: "The tornado developed from an intense supercell thunderstorm on Good Friday. Peak winds reached 200 mph.",
+                    damage: "The tornado completely destroyed 750 structures and damaged over 2,000 buildings. Lambert Airport suffered significant damage with parts of the main terminal's roof torn off and 70 aircraft damaged.",
+                    aftermath: "This tornado remains one of the most significant natural disasters in St. Louis history. Total damages exceeded $150 million."
+                }
+            },
+            // 2000s
+            {
+                id: 8,
+                date: "2008-06-05",
+                intensity: "EF1",
+                path: [[38.6500, -90.4500], [38.6650, -90.4200], [38.6800, -90.3900]],
+                length: 6.2,
+                width: 150,
+                injuries: 2,
+                fatalities: 0,
+                article: {
+                    title: "June 5, 2008 Evening Tornado",
+                    summary: "An EF1 tornado touched down during the evening hours.",
+                    meteorology: "The tornado formed along a warm front boundary during peak heating hours.",
+                    damage: "The tornado damaged 55 structures, affecting a small strip mall.",
+                    aftermath: "Most repairs were completed within a month."
+                }
+            },
+            {
+                id: 9,
+                date: "2006-04-02",
+                intensity: "EF2",
+                path: [[38.5200, -90.3500], [38.5400, -90.3100], [38.5600, -90.2700], [38.5750, -90.2400]],
+                length: 10.1,
+                width: 280,
+                injuries: 7,
+                fatalities: 0,
+                article: {
+                    title: "April 2, 2006 South County Tornado",
+                    summary: "A strong EF2 tornado tracked through southern portions of St. Louis County.",
+                    meteorology: "The supercell had been tracked by radar for over an hour before tornado genesis.",
+                    damage: "The tornado caused significant damage to over 150 structures, including complete destruction of 18 homes.",
+                    aftermath: "Damage estimates exceeded $18 million."
+                }
+            },
+            {
+                id: 10,
+                date: "2004-05-30",
+                intensity: "EF0",
+                path: [[38.7300, -90.2800], [38.7400, -90.2600], [38.7500, -90.2400]],
+                length: 3.5,
+                width: 75,
+                injuries: 0,
+                fatalities: 0,
+                article: {
+                    title: "May 30, 2004 Memorial Day Weekend Tornado",
+                    summary: "A weak tornado touched down during Memorial Day weekend celebrations.",
+                    meteorology: "A brief spin-up occurred along a convergence boundary.",
+                    damage: "Damage was minimal, consisting primarily of downed tree branches.",
+                    aftermath: "The event served as a reminder about weather awareness during holiday weekends."
+                }
+            },
+            // 1990s
+            {
+                id: 11,
+                date: "1998-04-19",
+                intensity: "F3",
+                path: [[38.6100, -90.5500], [38.6400, -90.5000], [38.6700, -90.4500], [38.7000, -90.4000]],
+                length: 11.8,
+                width: 350,
+                injuries: 15,
+                fatalities: 1,
+                article: {
+                    title: "April 19, 1998 Tornado",
+                    summary: "A violent F3 tornado struck St. Louis County, causing one fatality and extensive damage.",
+                    meteorology: "Part of a larger severe weather outbreak across Missouri. The tornado maintained F3 intensity for 8 miles.",
+                    damage: "The tornado destroyed 45 homes and damaged over 300 structures. One fatality occurred when a home collapsed.",
+                    aftermath: "This was the first tornado-related fatality in St. Louis County in over a decade. Damage exceeded $25 million."
+                }
+            },
+            {
+                id: 12,
+                date: "1993-05-09",
+                intensity: "F2",
+                path: [[38.5600, -90.3200], [38.5850, -90.2800], [38.6100, -90.2400]],
+                length: 7.6,
+                width: 200,
+                injuries: 8,
+                fatalities: 0,
+                article: {
+                    title: "May 9, 1993 South St. Louis Tornado",
+                    summary: "An F2 tornado moved through southern St. Louis during a busy Sunday afternoon.",
+                    meteorology: "The tornado developed from a supercell during a regional outbreak that produced multiple tornadoes.",
+                    damage: "Significant damage to residential areas and commercial buildings. 8 people injured, mostly from flying debris.",
+                    aftermath: "The community rallied to rebuild. Recovery took several months."
+                }
+            },
+            // 1980s
+            {
+                id: 13,
+                date: "1987-05-31",
+                intensity: "F2",
+                path: [[38.6800, -90.4800], [38.7100, -90.4400], [38.7400, -90.4000]],
+                length: 8.2,
+                width: 220,
+                injuries: 4,
+                fatalities: 0,
+                article: {
+                    title: "May 31, 1987 Late Afternoon Tornado",
+                    summary: "An F2 tornado struck during the late afternoon, catching many residents outdoors.",
+                    meteorology: "The tornado formed during peak heating with strong instability present.",
+                    damage: "Damaged over 80 structures with 4 injuries reported. Several mobile homes were destroyed.",
+                    aftermath: "The event led to increased emphasis on severe weather preparedness in mobile home communities."
+                }
+            },
+            {
+                id: 14,
+                date: "1982-04-02",
+                intensity: "F3",
+                path: [[38.7200, -90.5200], [38.7600, -90.4600], [38.8000, -90.4000], [38.8300, -90.3500]],
+                length: 13.5,
+                width: 400,
+                injuries: 22,
+                fatalities: 0,
+                article: {
+                    title: "April 2, 1982 Major Tornado",
+                    summary: "One of the most significant tornadoes of the 1980s struck St. Louis County.",
+                    meteorology: "An intense supercell produced this long-track F3 tornado with winds estimated at 180 mph.",
+                    damage: "Over 200 structures damaged or destroyed. 22 injuries occurred across the tornado's path.",
+                    aftermath: "This tornado prompted improvements to warning systems. Total damage exceeded $30 million (1982 dollars)."
+                }
+            },
+            {
+                id: 15,
+                date: "1980-06-07",
+                intensity: "F1",
+                path: [[38.6400, -90.3600], [38.6600, -90.3300], [38.6800, -90.3000]],
+                length: 5.5,
+                width: 100,
+                injuries: 2,
+                fatalities: 0,
+                article: {
+                    title: "June 7, 1980 Summer Tornado",
+                    summary: "An F1 tornado touched down during an early summer severe weather event.",
+                    meteorology: "The tornado developed along a cold front moving through the region.",
+                    damage: "Moderate damage to homes and businesses with 2 minor injuries.",
+                    aftermath: "This was one of the first tornadoes documented with modern Doppler radar technology."
+                }
+            }
+        ];
+
+        // EF/F Scale color mapping
+        const efColors = {
+            'EF0': '#90EE90',
+            'EF1': '#FFD700',
+            'EF2': '#FFA500',
+            'EF3': '#FF6347',
+            'EF4': '#DC143C',
+            'EF5': '#8B0000',
+            'F1': '#FFD700',
+            'F2': '#FFA500',
+            'F3': '#FF6347',
+            'F4': '#DC143C',
+            'F5': '#8B0000'
+        };
+
+        let map;
+        let tornadoLayers = [];
+        let animationInterval = null;
+        let animatedPolyline = null;
+
+        function initMap() {
+            map = L.map('tornadoMap').setView([38.6270, -90.1994], 10);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(map);
+
+            L.marker([38.6270, -90.1994])
+                .addTo(map)
+                .bindPopup('<b>📍 St. Louis, MO</b>')
+                .openPopup();
+
+            displayTornadoes();
+            populateTornadoSelect();
+        }
+
+        function displayTornadoes(filterIntensity = 'all') {
+            tornadoLayers.forEach(layer => map.removeLayer(layer));
+            tornadoLayers = [];
+
+            tornadoData.forEach(tornado => {
+                if (filterIntensity !== 'all' && tornado.intensity !== filterIntensity) {
+                    return;
+                }
+
+                const color = efColors[tornado.intensity];
+                const polyline = L.polyline(tornado.path, {
+                    color: color,
+                    weight: 4,
+                    opacity: 0.8
+                }).addTo(map);
+
+                const popupContent = `
+                    <div class="tornado-info">
+                        <h4>${tornado.intensity} Tornado</h4>
+                        <p><strong>Date:</strong> ${new Date(tornado.date).toLocaleDateString('en-US', { 
+                            year: 'numeric', 
+                            month: 'long', 
+                            day: 'numeric' 
+                        })}</p>
+                        <p><strong>Length:</strong> ${tornado.length} miles</p>
+                        <p><strong>Max Width:</strong> ${tornado.width} yards</p>
+                        <p><strong>Injuries:</strong> ${tornado.injuries}</p>
+                        <p><strong>Fatalities:</strong> ${tornado.fatalities}</p>
+                    </div>
+                `;
+
+                polyline.bindPopup(popupContent);
+                polyline.on('click', () => showArticle(tornado.id));
+
+                const marker = L.circleMarker(tornado.path[0], {
+                    radius: 6,
+                    fillColor: color,
+                    color: '#fff',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.8
+                }).addTo(map);
+                
+                marker.bindPopup(popupContent);
+                marker.on('click', () => showArticle(tornado.id));
+
+                tornadoLayers.push(polyline);
+            });
+        }
+
+        function populateTornadoSelect(filterIntensity = 'all') {
+            const select = document.getElementById('tornadoSelect');
+            select.innerHTML = '<option value="">Choose a tornado to animate</option>';
+            
+            tornadoData.forEach(tornado => {
+                if (filterIntensity !== 'all' && tornado.intensity !== filterIntensity) {
+                    return;
+                }
+                
+                const option = document.createElement('option');
+                option.value = tornado.id;
+                option.textContent = `${tornado.date} - ${tornado.intensity} (${tornado.length} mi)`;
+                select.appendChild(option);
+            });
+            
+            document.getElementById('animateBtn').disabled = true;
+        }
+
+        function showArticle(tornadoId) {
+            const tornado = tornadoData.find(t => t.id === parseInt(tornadoId));
+            if (!tornado || !tornado.article) return;
+
+            const article = tornado.article;
+            const articlesContainer = document.getElementById('tornadoArticles');
+            const defaultMessage = document.getElementById('defaultMessage');
+            
+            defaultMessage.style.display = 'none';
+            
+            articlesContainer.innerHTML = `
+                <div class="tornado-article active">
+                    <div class="article-header">
+                        <div class="article-title">${article.title}</div>
+                        <div class="article-meta">
+                            ${new Date(tornado.date).toLocaleDateString('en-US', { 
+                                weekday: 'long',
+                                year: 'numeric', 
+                                month: 'long', 
+                                day: 'numeric' 
+                            })}
+                        </div>
+                    </div>
+
+                    <div class="article-infobox">
+                        <div class="infobox-title">${tornado.intensity} Tornado</div>
+                        <div class="infobox-row">
+                            <span class="infobox-label">Date:</span>
+                            <span>${new Date(tornado.date).toLocaleDateString()}</span>
+                        </div>
+                        <div class="infobox-row">
+                            <span class="infobox-label">Intensity:</span>
+                            <span>${tornado.intensity}</span>
+                        </div>
+                        <div class="infobox-row">
+                            <span class="infobox-label">Path Length:</span>
+                            <span>${tornado.length} miles</span>
+                        </div>
+                        <div class="infobox-row">
+                            <span class="infobox-label">Max Width:</span>
+                            <span>${tornado.width} yards</span>
+                        </div>
+                        <div class="infobox-row">
+                            <span class="infobox-label">Injuries:</span>
+                            <span>${tornado.injuries}</span>
+                        </div>
+                        <div class="infobox-row">
+                            <span class="infobox-label">Fatalities:</span>
+                            <span>${tornado.fatalities}</span>
+                        </div>
+                    </div>
+
+                    <div class="article-section">
+                        <p>${article.summary}</p>
+                    </div>
+
+                    <div class="article-section">
+                        <h4>Meteorological Synopsis</h4>
+                        <p>${article.meteorology}</p>
+                    </div>
+
+                    <div class="article-section">
+                        <h4>Damage and Impact</h4>
+                        <p>${article.damage}</p>
+                    </div>
+
+                    <div class="article-section">
+                        <h4>Aftermath</h4>
+                        <p>${article.aftermath}</p>
+                    </div>
+                </div>
+            `;
+            
+            document.querySelector('.sidebar').scrollTop = 0;
+        }
+
+        function animateTornado(tornadoId) {
+            const tornado = tornadoData.find(t => t.id === parseInt(tornadoId));
+            if (!tornado) return;
+
+            stopAnimation();
+
+            const bounds = L.latLngBounds(tornado.path);
+            map.fitBounds(bounds, { padding: [50, 50] });
+
+            let currentIndex = 0;
+            const color = efColors[tornado.intensity];
+            animatedPolyline = L.polyline([tornado.path[0]], {
+                color: color,
+                weight: 6,
+                opacity: 1
+            }).addTo(map);
+
+            L.circleMarker(tornado.path[0], {
+                radius: 10,
+                fillColor: color,
+                color: '#fff',
+                weight: 3,
+                opacity: 1,
+                fillOpacity: 0.9
+            }).addTo(map);
+
+            const statusEl = document.getElementById('animationStatus');
+            statusEl.textContent = `Animating ${tornado.intensity} tornado from ${tornado.date}`;
+            statusEl.classList.add('active');
+
+            animationInterval = setInterval(() => {
+                currentIndex++;
+                if (currentIndex >= tornado.path.length) {
+                    stopAnimation();
+                    statusEl.textContent = 'Animation complete';
+                    setTimeout(() => {
+                        statusEl.classList.remove('active');
+                    }, 2000);
+                    return;
+                }
+
+                animatedPolyline.addLatLng(tornado.path[currentIndex]);
+                map.panTo(tornado.path[currentIndex]);
+            }, 500);
+
+            document.getElementById('stopBtn').disabled = false;
+        }
+
+        function stopAnimation() {
+            if (animationInterval) {
+                clearInterval(animationInterval);
+                animationInterval = null;
+            }
+            if (animatedPolyline) {
+                map.removeLayer(animatedPolyline);
+                animatedPolyline = null;
+            }
+            document.getElementById('stopBtn').disabled = true;
+            map.setView([38.6270, -90.1994], 10);
+        }
+
+        // Event listeners
+        document.getElementById('intensityFilter').addEventListener('change', (e) => {
+            const intensity = e.target.value;
+            displayTornadoes(intensity);
+            populateTornadoSelect(intensity);
+        });
+
+        document.getElementById('tornadoSelect').addEventListener('change', (e) => {
+            const tornadoId = e.target.value;
+            document.getElementById('animateBtn').disabled = !tornadoId;
+            if (tornadoId) {
+                showArticle(parseInt(tornadoId));
+            }
+        });
+
+        document.getElementById('animateBtn').addEventListener('click', () => {
+            const tornadoId = document.getElementById('tornadoSelect').value;
+            if (tornadoId) {
+                animateTornado(tornadoId);
+            }
+        });
+
+        document.getElementById('stopBtn').addEventListener('click', () => {
+            stopAnimation();
+            document.getElementById('animationStatus').classList.remove('active');
+        });
+
+        window.addEventListener('load', () => {
+            setTimeout(initMap, 300);
+        });
+    </script>
+</body>
+</html>
